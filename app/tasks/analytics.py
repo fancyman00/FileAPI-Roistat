@@ -1,10 +1,9 @@
 from datetime import datetime
 
-import aiohttp
-
 from app.config import get_config
 from app.database.session import AsyncSessionFactory
-from app.models.analytics import Request, Record
+from app.models.analytics import Record
+from app.tools.format import roistat_str_to_datetime
 from app.tools.http import post
 
 settings = get_config()
@@ -13,8 +12,8 @@ settings = get_config()
 async def get_last_datetime():
     datetime_filter = None
     async with AsyncSessionFactory() as session:
-        request = await Request.get_last(session)
-        if request and request.datetime:
+        request = await Record.get_last(session)
+        if request:
             datetime_filter = request.datetime
     return datetime_filter
 
@@ -42,7 +41,7 @@ async def add_records(records):
         try:
             for item in records:
                 if 'date' in item and 'landing_page' in item:
-                    session.add(Record(datetime=item['date'], enter_page=item['landing_page']))
+                    session.add(Record(datetime=roistat_str_to_datetime(item['date']), enter_page=item['landing_page']))
             await session.commit()
         except Exception as e:
             print(e)
