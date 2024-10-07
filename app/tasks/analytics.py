@@ -49,7 +49,7 @@ async def add_records(records):
 
 
 async def task():
-    print("Запущена Cronjob")
+    print("CRONJOB STARTED")
     try:
         datetime_filter = await get_last_datetime()
         request_datetime = datetime.now().strftime("%Y-%m-%dT%H:%M:%S.%fZ")
@@ -57,8 +57,6 @@ async def task():
         if datetime_filter:
             filters.append(["date", ">=", datetime_filter])
         filters.append(["date", "<=", request_datetime])
-        print(f'Фильтрация по датам: {filters}')
-
         total = None
         offset = 0
         limit = 10000
@@ -71,7 +69,6 @@ async def task():
                 total = response['total']
             offset += limit
             if offset >= total:
-                print('Успешно!')
                 break
     except Exception as e:
-        print(e)
+        print(f'CRONJOB ERROR: {e}')

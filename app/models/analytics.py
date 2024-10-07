@@ -20,18 +20,18 @@ class Record(Base):
     async def get_by(
             cls,
             database_session: AsyncSession,
-            start_date: datetime = None,
+            date: datetime = None,
             end_date: datetime = None,
-            limit: int = None,
+            limit: int = 10000,
             offset: int = None
     ):
         _stmt = select(cls)
 
         # Фильтрация по диапазону дат
-        if start_date and end_date:
-            _stmt = _stmt.where(and_(cls.datetime >= start_date, cls.datetime <= end_date))
-        elif start_date:
-            _stmt = _stmt.where(cls.datetime >= start_date)
+        if date and end_date:
+            _stmt = _stmt.where(and_(cls.datetime >= date, cls.datetime <= end_date))
+        elif date:
+            _stmt = _stmt.where(cls.datetime >= date)
         elif end_date:
             _stmt = _stmt.where(cls.datetime <= end_date)
 

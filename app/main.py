@@ -12,9 +12,9 @@ from app.tasks.analytics import task
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await create_tables()
-    # scheduler = get_scheduler()
-    # scheduler.add_job(task, "interval", minutes=5)
-    # scheduler.start()
+    scheduler = get_scheduler()
+    scheduler.add_job(task, "interval", minutes=5)
+    scheduler.start()
     await task()
     yield
     print("FastAPI завершил работу.")
