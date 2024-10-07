@@ -1,0 +1,78 @@
+from datetime import datetime
+
+import aiohttp
+
+from app.config import get_config
+from app.database.session import AsyncSessionFactory
+from app.models.analytics import Request, Record
+from app.tools.http import post
+
+settings = get_config()
+
+
+async def get_last_datetime():
+    datetime_filter = None
+    async with AsyncSessionFactory() as session:
+        request = await Request.get_last(session)
+        if request and request.datetime:
+            datetime_filter = request.datetime
+    return datetime_filter
+
+
+# Ограничение на один ответ – 10 000 записей. За 1 секунду можно сделать не более 1 запроса, за 1 минуту – не более 15 запросов.
+async def get_api_records(limit, offset, filters):
+    try:
+        response = await post(
+            url=settings.roistat_visit_url,
+            headers={'Api-key': settings.ROISTAT_API_KEY, 'Content-type': 'application/json'},
+            data={"filters": filters, "limit": limit, "offset": offset}
+        )
+        if response['status'] == "success":
+            return response
+        if response['status'] == "error":
+            raise Exception(response['description'])
+        
+    except Exception as e:
+        print(e)
+        raise Exception(f'Ошибка в {settings.roistat_visit_url}, offset: {offset}, limit: {limit}') from e
+
+
+async def add_records(records):
+    async with AsyncSessionFactory() as session:
+        try:
+            for item in records:
+                if 'date' in item and 'landing_page' in item:
+                    session.add(Record(datetime=item['date'], enter_page=item['landing_page']))
+            await session.commit()
+        except Exception as e:
+            print(e)
+            raise Exception(f'Ошибка при добавлении записей в бд, Record: {item}') from e
+
+
+async def task():
+    print("Запущена Cronjob")
+    try:
+        datetime_filter = await get_last_datetime()
+        request_datetime = datetime.now().strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+        filters = []
+        if datetime_filter:
+            filters.append(["date", ">=", datetime_filter])
+        filters.append(["date", "<=", request_datetime])
+        print(f'Фильтрация по датам: {filters}')
+
+        total = None
+        offset = 0
+        limit = 10000
+        while True:
+            if total and offset + limit > total:
+                limit = total - offset
+            response = await get_api_records(limit=limit, offset=offset, filters=filters)
+            await add_records(response['data'])
+            if not total:
+                total = response['total']
+            offset += limit
+            if offset >= total:
+                print('Успешно!')
+                break
+    except Exception as e:
+        print(e)
