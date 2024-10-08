@@ -22,9 +22,9 @@ async def get_last_datetime():
 async def get_api_records(limit, offset, filters):
     try:
         response = await post(
-            url=settings.roistat_visit_url,
+            url=settings.roistat_deail_url,
             headers={'Api-key': settings.ROISTAT_API_KEY, 'Content-type': 'application/json'},
-            data={"filters": filters, "limit": limit, "offset": offset}
+            data={"filters": filters, "limit": limit, "offset": offset, "extend": ["visit"]}
         )
         if response['status'] == "success":
             return response
@@ -40,8 +40,12 @@ async def add_records(records):
     async with AsyncSessionFactory() as session:
         try:
             for item in records:
-                if 'date' in item and 'landing_page' in item:
-                    session.add(Record(datetime=roistat_str_to_datetime(item['date']), enter_page=item['landing_page']))
+                await Record(
+                    datetime=roistat_str_to_datetime(item['update_date'] or item['creation_date']),
+                    enter_page=item['visit']['landing_page'],
+                    status=item['status']['name'],
+                    order_id=item['order_id']
+                ).save_or_update(session, order_id=item['order_id'])
             await session.commit()
         except Exception as e:
             print(e)
@@ -59,7 +63,7 @@ async def task():
         filters.append(["date", "<=", request_datetime])
         total = None
         offset = 0
-        limit = 10000
+        limit = 1000
         while True:
             if total and offset + limit > total:
                 limit = total - offset

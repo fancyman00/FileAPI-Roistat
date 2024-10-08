@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     def roistat_visit_url(self) -> str:
         return f'{self.ROISTAT_API_URL}/project/site/visit/list?project={self.ROISTAT_PROJECT}'
 
+    @computed_field
+    @property
+    def roistat_deal_url(self) -> str:
+        return f'{self.ROISTAT_API_URL}/project/integration/order/list?project={self.ROISTAT_PROJECT}'
+
     model_config = SettingsConfigDict(env_file=DOTENV)
 
 
