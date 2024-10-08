@@ -18,11 +18,18 @@ async def get_last_datetime():
     return datetime_filter
 
 
-# Ограничение на один ответ – 10 000 записей. За 1 секунду можно сделать не более 1 запроса, за 1 минуту – не более 15 запросов.
+# Ограничения по количеству запросов:
+#
+# Если передается extend":["visit"]:
+    # Если лимит строго больше 1000: 1 запрос в минуту.
+    # Если лимит строго больше 100: 5 запросов в минуту.
+    # Если лимит меньше 100: 10 запросов в минуту.
+# Если не передается "extend":["visit"]:
+    # 20 запросов в минуту.
 async def get_api_records(limit, offset, filters):
     try:
         response = await post(
-            url=settings.roistat_deail_url,
+            url=settings.roistat_deal_url,
             headers={'Api-key': settings.ROISTAT_API_KEY, 'Content-type': 'application/json'},
             data={"filters": filters, "limit": limit, "offset": offset, "extend": ["visit"]}
         )
