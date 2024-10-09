@@ -24,9 +24,9 @@ async def generate_excel(payload: FileRequest = Query(...), database_session=Dep
     # print(records[0])
     for record in records:
         data["Страница входа"].append(record.enter_page)
-        data["Запрос"].append(record.enter_page)
-        data["Стадия"].append(record.enter_page)
-        data["Форма - Имя"].append(record.enter_page)
-        data["Форма - Возраст"].append(record.enter_page)
+        data["Запрос"].append('')
+        data["Стадия"].append(record.status)
+        data["Форма - Имя"].append('')
+        data["Форма - Возраст"].append('')
 
     return excel_streaming_response(generate_excel_to_stream(data=data), filename='data')

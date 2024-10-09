@@ -44,9 +44,8 @@ class Base(DeclarativeBase):
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=repr(ex)
             ) from ex
 
-    @classmethod
-    async def save_or_update(cls, db_session: AsyncSession, **kwargs):
-        stmt = select(cls).filter_by(**kwargs)
+    async def save_or_update(self, db_session: AsyncSession, **kwargs):
+        stmt = select(type(self)).filter_by(**kwargs)
         result = await db_session.execute(stmt)
         db_instance = result.scalars().first()
 
@@ -55,8 +54,7 @@ class Base(DeclarativeBase):
                 for key, value in kwargs.items():
                     setattr(db_instance, key, value)
             else:
-                db_instance = cls(**kwargs)
-                db_session.add(db_instance)
+                db_session.add(self)
 
             await db_session.commit()
             return db_instance
