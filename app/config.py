@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     SQLITE_DATABASE_ENGINE: str
     SQLITE_DATABASE_PATH: str
 
+    METRIKA_OAUTH_KEY: str
+    METRIKA_REQUESTS_FIELDS: str
+    METRIKA_API: str
+    METRIKA_COUNTER: int
+
+
     @computed_field
     @property
     def database_url(self) -> str:
@@ -28,6 +34,11 @@ class Settings(BaseSettings):
     @property
     def roistat_deal_url(self) -> str:
         return f'{self.ROISTAT_API_URL}/project/integration/order/list?project={self.ROISTAT_PROJECT}'
+
+    @computed_field
+    @property
+    def metrika_api_url(self) -> str:
+        return f'{self.METRIKA_API}/{self.METRIKA_COUNTER}'
 
     model_config = SettingsConfigDict(env_file=DOTENV)
 

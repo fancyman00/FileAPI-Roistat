@@ -9,6 +9,7 @@ class Record(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     datetime: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     enter_page: Mapped[str] = mapped_column(String, nullable=False)
+    request: Mapped[str] = mapped_column(String, nullable=False)
     status: Mapped[str] = mapped_column(String, nullable=False)
     order_id: Mapped[str] = mapped_column(String, nullable=False)
     client_id: Mapped[int] = mapped_column(String, nullable=False)
