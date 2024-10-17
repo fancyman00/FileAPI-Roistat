@@ -4,19 +4,17 @@ import uvicorn
 from fastapi import FastAPI
 
 from app.api.endpoints.file import router as file_router
-from app.config import settings
 from app.database.session import create_tables
+from app.services.scheduler import get_scheduler
 from app.tasks.analytics import task
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await create_tables()
-    # scheduler = get_scheduler()
-    # scheduler.add_job(task, "interval", minutes=5)
-    # scheduler.start()
-    await task()
-    # print(data)
+    scheduler = get_scheduler()
+    scheduler.add_job(task, "cron", hour='0-5')
+    scheduler.start()
     yield
     print("FastAPI завершил работу.")
 

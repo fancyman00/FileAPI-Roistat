@@ -1,7 +1,7 @@
 from typing import Any
 from fastapi import HTTPException, status
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine, AsyncSession
 from sqlalchemy.orm import DeclarativeBase, declared_attr
 
@@ -12,7 +12,7 @@ engine = create_async_engine(settings.database_url)
 AsyncSessionFactory = async_sessionmaker(engine, expire_on_commit=False)
 
 
-async def get_session():
+async def get_session() -> AsyncSession:
     async with AsyncSessionFactory() as session:
         yield session
 
@@ -25,18 +25,18 @@ class Base(DeclarativeBase):
     def __tablename__(self) -> str:
         return self.__name__.lower()
 
-    async def save(self, db_session: AsyncSession):
+    async def save(self, db_session: AsyncSession) -> None:
         try:
             db_session.add(self)
-            return await db_session.commit()
+            await db_session.commit()
         except SQLAlchemyError as ex:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=repr(ex)
             ) from ex
 
-    async def delete(self, db_session: AsyncSession):
+    async def delete(self, db_session: AsyncSession) -> bool:
         try:
-            await db_session.delete(self)
+            db_session.delete(self)
             await db_session.commit()
             return True
         except SQLAlchemyError as ex:
@@ -44,7 +44,7 @@ class Base(DeclarativeBase):
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=repr(ex)
             ) from ex
 
-    async def save_or_update(self, db_session: AsyncSession, **kwargs):
+    async def save_or_update(self, db_session: AsyncSession, **kwargs) -> Any:
         stmt = select(type(self)).filter_by(**kwargs)
         result = await db_session.execute(stmt)
         db_instance = result.scalars().first()
@@ -65,11 +65,11 @@ class Base(DeclarativeBase):
             ) from ex
 
 
-async def create_tables():
+async def create_tables() -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
 
-async def delete_tables():
+async def delete_tables() -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)

@@ -7,19 +7,20 @@ from functools import reduce
 from urllib.parse import urlencode
 
 from app.config import get_config
-from app.tools.format import metrika_resp_datetime_to_roistat_datetime
-from app.tools.http import post, get, get_and_download
+from app.tools.format import metrika_datetime_to_roistat_datetime
+from app.tools.http import post_request, get_request, get_and_download_request
 
 settings = get_config()
 
 
 def merge_metrika_log_results(results: list) -> dict:
-    return reduce(lambda acc, d: acc | d, results, {})  # Merge array of dicts
+    """Merge array of dicts"""
+    return reduce(lambda acc, d: acc | d, results, {})
 
 
 async def get_metrika_logs(**kwargs):
     """Fetches metrika logs based on the provided parameters."""
-    response, data = await post(
+    response, data = await post_request(
         url=f'{settings.metrika_api_url}/logrequests?{urlencode(kwargs)}',
         headers={'Authorization': f'OAuth {settings.METRIKA_OAUTH_KEY}'}
     )
@@ -37,13 +38,13 @@ async def wait_for_metrika_log_request_processing(request_id):
     attempts = 0
     while attempts < 10:
         await asyncio.sleep(5)
-        response, data = await get(
+        response, data = await get_request(
             url=f'{settings.metrika_api_url}/logrequest/{request_id}',
             headers={'Authorization': f'OAuth {settings.METRIKA_OAUTH_KEY}'}
         )
 
         if data['log_request']['status'] == 'processed':
-            response, downloaded_data = await get_and_download(
+            response, downloaded_data = await get_and_download_request(
                 url=f'{settings.metrika_api_url}/logrequest/{request_id}/part/0/download',
                 headers={'Authorization': f'OAuth {settings.METRIKA_OAUTH_KEY}'}
             )
@@ -62,7 +63,7 @@ def parse_metrika_log_data(downloaded_data: bytes) -> dict:
     for row in csv_reader:
         if row['ym:s:<attribution>SearchPhrase'] != '' and row['ym:s:clientID'] != '0':
             data_list[
-                (row['ym:s:clientID'], metrika_resp_datetime_to_roistat_datetime(row['ym:s:dateTimeUTC']))
+                (row['ym:s:clientID'], metrika_datetime_to_roistat_datetime(row['ym:s:dateTimeUTC']))
             ] = row['ym:s:<attribution>SearchPhrase']
 
     return data_list
