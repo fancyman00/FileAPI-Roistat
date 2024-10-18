@@ -1,12 +1,12 @@
 import asyncio
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta
 
 from app.config import get_config
 from app.database.session import AsyncSessionFactory
 from app.models.analytics import Record
 from app.services.metrika import get_all_metrika_logs
 from app.services.roistat import get_all_roistat_orders, get_roistat_order_info
-from app.tools.format import roistat_str_to_datetime, roistat_datetime_to_metrika_date, round_str_datetime
+from app.tools.format import roistat_str_to_datetime, round_str_datetime
 
 settings = get_config()
 
@@ -45,18 +45,15 @@ async def add_records(roistat_orders, metrika_logs) -> None:
 
 async def task() -> None:
     try:
-        datetime_filter = await get_last_datetime()  # last datetime in db
-        request_datetime = datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%S%z")
-        filters = [["update_date", ">", datetime_filter.strftime("%Y-%m-%dT%H:%M:%S%z")]] if datetime_filter else [["update_date", ">", (datetime.now(tz=timezone.utc) - timedelta(days=60)).strftime("%Y-%m-%dT%H:%M:%S%z")]]
-        filters.append(["update_date", "<", request_datetime])
+        counters = [74777590, 62401924, 87639453, 35641895, 62573437]  # TODO: remove from
 
-        # Metrica API date2 must be < today
-        date1 = datetime.strptime(roistat_datetime_to_metrika_date(filters[0][2]), '%Y-%m-%d')
-        date2 = datetime.strptime(roistat_datetime_to_metrika_date(filters[1][2]), '%Y-%m-%d') - timedelta(days=1)
+        date_end = datetime.today() - timedelta(days=1)
+        date_start = await get_last_datetime() or (date_end - timedelta(days=60))
 
-        metrika_logs, roistat_orders = await asyncio.gather(get_all_metrika_logs(date1, date2),
-                                                            get_all_roistat_orders(filters))
-        print(f'Get {len(metrika_logs)} metrika_logs  and  {len(roistat_orders)} roistat_orders')
+        metrika_logs, roistat_orders = await asyncio.gather(
+            get_all_metrika_logs(date_start=date_start, date_end=date_end, counters=counters),
+            get_all_roistat_orders(date_start=date_start, date_end=date_end)
+        )
         await add_records(roistat_orders=roistat_orders, metrika_logs=metrika_logs)
 
     except Exception as e:

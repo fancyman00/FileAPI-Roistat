@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime
 
 from app.config import get_config
 from app.tools.http import post_request, get_request
@@ -32,8 +33,10 @@ async def get_roistat_orders(limit, offset, filters):
         raise e
 
 
-async def get_all_roistat_orders(filters):
+async def get_all_roistat_orders(date_start: datetime, date_end: datetime):
     """ roistat api has 1 sec timeout between requests """
+    filters = [["update_date", ">", date_start.strftime("%Y-%m-%dT%H:%M:%S%z")], ["update_date", "<", date_end]]
+
     total = 100000
     offset = 0
     limit = 10000
