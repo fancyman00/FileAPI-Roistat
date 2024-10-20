@@ -15,6 +15,7 @@ async def lifespan(app: FastAPI):
     scheduler = get_scheduler()
     scheduler.add_job(task, "cron", hour='0-5')
     scheduler.start()
+    await task()
     yield
     print("FastAPI завершил работу.")
 

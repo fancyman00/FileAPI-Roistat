@@ -2,7 +2,7 @@ import aiohttp
 
 
 async def make_request(url: str, method: str, **kwargs) -> tuple:
-    async with aiohttp.ClientSession() as session:
+    async with aiohttp.ClientSession(trust_env=True) as session:
         async with session.request(method, url, **kwargs) as response:
             try:
                 response_json = await response.json()

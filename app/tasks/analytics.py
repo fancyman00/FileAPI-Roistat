@@ -1,5 +1,6 @@
 import asyncio
-from datetime import datetime, timedelta
+import logging
+from datetime import datetime, timedelta, timezone
 
 from app.config import get_config
 from app.database.session import AsyncSessionFactory
@@ -11,10 +12,12 @@ from app.tools.format import roistat_str_to_datetime, round_str_datetime
 settings = get_config()
 
 
-async def get_last_datetime():
+async def get_last_date():
     async with AsyncSessionFactory() as session:
         request = await Record.get_last(session)
         datetime_filter = request.datetime if request else None
+        if datetime_filter:
+            datetime_filter = datetime_filter.date()
     return datetime_filter
 
 
@@ -43,18 +46,40 @@ async def add_records(roistat_orders, metrika_logs) -> None:
             raise e
 
 
-async def task() -> None:
-    try:
-        counters = [74777590, 62401924, 87639453, 35641895, 62573437]  # TODO: remove from
+# Настройки логирования
+logging.basicConfig(level=logging.INFO,
+                    format='%(asctime)s - %(levelname)s - %(message)s')
+logger = logging.getLogger()
 
-        date_end = datetime.today() - timedelta(days=1)
-        date_start = await get_last_datetime() or (date_end - timedelta(days=60))
 
-        metrika_logs, roistat_orders = await asyncio.gather(
-            get_all_metrika_logs(date_start=date_start, date_end=date_end, counters=counters),
-            get_all_roistat_orders(date_start=date_start, date_end=date_end)
-        )
-        await add_records(roistat_orders=roistat_orders, metrika_logs=metrika_logs)
+async def task(max_retries=3) -> None:
+    """
+    Логи метрики фетчатся только по дате, и при этом она не может быть сегодняшним днем.
+    При ошибке задача будет повторно выполнена указанное количество раз.
+    """
+    counters = [74777590, 62401924, 87639453, 35641895, 62573437]  # TODO: remove from
+    date_end = datetime.now(tz=timezone.utc).date() - timedelta(days=1)
+    date_start = await get_last_date() or date_end - timedelta(days=182)
 
-    except Exception as e:
-        print(f'CRONJOB ERROR: {e}')
+    logger.info(f"Начата задача с датами: {date_start} - {date_end}, счетчики: {counters}")
+
+    for attempt in range(max_retries):
+        try:
+            logger.info(f"Попытка {attempt + 1}/{max_retries}")
+
+            metrika_logs, roistat_orders = await asyncio.gather(
+                get_all_metrika_logs(date_start=date_start, date_end=date_end, counters=counters),
+                get_all_roistat_orders(date_start=date_start, date_end=date_end)
+            )
+
+            logger.info("Логи метрики и сделки успешно получены")
+
+            await add_records(roistat_orders=roistat_orders, metrika_logs=metrika_logs)
+            logger.info("Данные успешно добавлены в базу")
+            return
+
+        except Exception as e:
+            logger.error(f'CRONJOB ERROR на попытке {attempt + 1}/{max_retries}: {e}', exc_info=True)
+            if attempt == max_retries - 1:
+                logger.error('Достигнуто максимальное количество попыток. Задача не выполнена.')
+            await asyncio.sleep(1)  # Задержка перед повторной попыткой

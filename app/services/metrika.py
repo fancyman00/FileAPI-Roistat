@@ -2,9 +2,9 @@ import asyncio
 import copy
 import csv
 import io
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date
 from functools import reduce
-from typing import List, Dict
+from typing import List, Dict, Union
 from urllib.parse import urlencode
 
 from app.config import get_config
@@ -12,6 +12,12 @@ from app.tools.format import metrika_datetime_to_roistat_datetime
 from app.tools.http import post_request, get_request, get_and_download_request
 
 settings = get_config()
+
+# Настройка логирования
+import logging
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
 
 
 def merge_metrika_log_results(results: List[Dict]) -> Dict:
@@ -21,18 +27,22 @@ def merge_metrika_log_results(results: List[Dict]) -> Dict:
 
 async def get_metrika_logs(counter: int, **kwargs):
     """Fetches metrika logs based on the provided parameters."""
-    response, data = await post_request(
-        url=f'{settings.METRIKA_API}/{counter}/logrequests?{urlencode(kwargs)}',
-        headers={'Authorization': f'OAuth {settings.METRIKA_OAUTH_KEY}'}
-    )
+    try:
+        response, data = await post_request(
+            url=f'{settings.METRIKA_API}/{counter}/logrequests?{urlencode(kwargs)}',
+            headers={'Authorization': f'OAuth {settings.METRIKA_OAUTH_KEY}'}
+        )
 
-    if response.status != 200:
-        raise Exception(data['message'])
+        if response.status != 200:
+            raise Exception(data['message'])
 
-    request_id = data['log_request']['request_id']
+        request_id = data['log_request']['request_id']
 
-    downloaded_data = await wait_for_metrika_log_request_processing(request_id, counter)
-    return parse_metrika_log_data(downloaded_data)
+        downloaded_data = await wait_for_metrika_log_request_processing(request_id, counter)
+        return parse_metrika_log_data(downloaded_data)
+
+    except Exception as e:
+        logger.exception(f'Error fetching metrika logs for counter {counter}: {e}')
 
 
 async def wait_for_metrika_log_request_processing(request_id: int, counter: int):
@@ -70,12 +80,13 @@ def parse_metrika_log_data(downloaded_data: bytes) -> Dict:
     return data_list
 
 
-def prepare_dates_for_log_requests(date1: datetime, date2: datetime, counter: int) -> List:
+def prepare_dates_for_log_requests(date_start: Union[datetime, date], date_end: Union[datetime, date],
+                                   counter: int) -> List:
     tasks = []
-    local_date1 = copy.copy(date1)
+    local_date1 = copy.copy(date_start)
 
-    while (date2 - local_date1).days >= 1:
-        local_date2 = min(local_date1 + timedelta(days=365), date2)
+    while (date_end - local_date1).days >= 1:
+        local_date2 = min(local_date1 + timedelta(days=365), date_end)
         tasks.append(get_metrika_logs(counter, date1=local_date1.strftime('%Y-%m-%d'),
                                       date2=local_date2.strftime('%Y-%m-%d'),
                                       source='visits',
@@ -85,7 +96,8 @@ def prepare_dates_for_log_requests(date1: datetime, date2: datetime, counter: in
     return tasks
 
 
-async def get_all_metrika_logs(date_start: datetime, date_end: datetime, counters: List[int]) -> dict:
+async def get_all_metrika_logs(date_start: Union[datetime, date], date_end: Union[datetime, date],
+                               counters: List[int]) -> dict:
     tasks = [asyncio.gather(*prepare_dates_for_log_requests(date_start, date_end, counter)) for counter in counters]
     results = await asyncio.gather(*tasks)
-    return merge_metrika_log_results(results=results)
+    return merge_metrika_log_results(sum(results, []))
