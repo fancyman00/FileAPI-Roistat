@@ -5,7 +5,7 @@ import io
 from datetime import datetime, timedelta, date
 from functools import reduce
 from itertools import chain
-from typing import Generator, List, Dict, Union
+from typing import Generator, List, Dict, Union, Any
 from urllib.parse import urlencode
 
 import numpy as np
@@ -74,10 +74,10 @@ def parse_metrika_log_data(downloaded_data: bytes) -> Generator:
     csv_stream = io.BytesIO(downloaded_data)
     csv_reader = csv.DictReader(io.TextIOWrapper(csv_stream, encoding='utf-8'), delimiter='\t')
     for row in csv_reader:
-            yield row
+        yield row
 
 
-def prepare_dates_for_log_requests(date_start: date, date_end: date, 
+def prepare_dates_for_log_requests(date_start: date, date_end: date,
                                    counter: int, source: str, fields: str) -> List:
     tasks = []
     local_date1 = copy.copy(date_start)
@@ -93,27 +93,36 @@ def prepare_dates_for_log_requests(date_start: date, date_end: date,
     return tasks
 
 
-async def get_all_metrika_logs(date_start: date, date_end: date, 
-                               counters: List[int], source: str, fields: str) -> List[dict]:
-    tasks = [asyncio.gather(*prepare_dates_for_log_requests(date_start, date_end, counter, source, fields)) for counter in counters]
-    return chain(*np.concatenate(await asyncio.gather(*tasks))) # [[generator object]] ^-^ -> generator object 0_0
+async def get_all_metrika_logs(date_start: date, date_end: date,
+                               counters: List[int], source: str, fields: str) -> Generator:
+    tasks = [asyncio.gather(*prepare_dates_for_log_requests(date_start, date_end, counter, source, fields)) for counter
+             in counters]
+    return chain(*np.concatenate(await asyncio.gather(*tasks)))  # [[generator object]] -> generator object 0_0
 
-async def get_metrika_visits(date_start: date, date_end: date, 
-                     counters: List[int]):
-    logs = await get_all_metrika_logs(date_start, date_end, counters, fields=settings.METRIKA_VISITS_FIELDS, source='visits')
+
+async def get_metrika_visits(date_start: date, date_end: date,
+                             counters: List[int]):
+    logs = await get_all_metrika_logs(date_start, date_end, counters, fields=settings.METRIKA_VISITS_FIELDS,
+                                      source='visits')
+    if not logs:
+        return None
     data_list = {}
     for log in logs:
         if log['ym:s:<attribution>SearchPhrase'] != '' and log['ym:s:clientID'] != '0':
             data_list[
                 (log['ym:s:clientID'], metrika_datetime_to_roistat_datetime(log['ym:s:dateTimeUTC']))
-            ] = Visit(search_phrase=log['ym:s:<attribution>SearchPhrase'], start_url=log['ym:s:startURL'],
+            ] = Visit(client_id=log['ym:s:clientID'], search_phrase=log['ym:s:<attribution>SearchPhrase'],
+                      start_url=log['ym:s:startURL'],
                       datetime=log['ym:s:dateTimeUTC'], watch_ids=log['ym:s:watchIDs'])
     return data_list
 
-async def get_metrika_events(date_start: date, date_end: date, 
-                     counters: List[int]):
-    logs = await get_all_metrika_logs(date_start, date_end, counters, fields=settings.METRIKA_EVENTS_FIELDS, source='hits')
-    data_list = {}
-    for log in logs:
-        yield Event(watch_id=log['ym:pv:watchID'], client_id=log['ym:pv:clientID'], page_view_id=['ym:pv:pageViewID'], datetime=[], goals_id=log['ym:pv:goalsID'], url=log['ym:pv:URL'])
-    return data_list
+
+async def get_metrika_events(date_start: date, date_end: date,
+                             counters: List[int]) -> List[Event] | None:
+    logs = await get_all_metrika_logs(date_start, date_end, counters, fields=settings.METRIKA_EVENTS_FIELDS,
+                                      source='hits')
+    if not logs:
+        return None
+    return [Event(watch_id=log['ym:pv:watchID'], client_id=log['ym:pv:clientID'], page_view_id=log['ym:pv:pageViewID'],
+                  datetime=log['ym:pv:dateTime'], goals_id=log['ym:pv:goalsID'], url=log['ym:pv:URL']) for log in logs
+            if log != None]
