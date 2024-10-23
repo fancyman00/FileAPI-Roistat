@@ -1,6 +1,5 @@
 from contextlib import asynccontextmanager
 
-import uvicorn
 from fastapi import FastAPI
 
 from app.api.endpoints.file import router as file_router
@@ -15,11 +14,10 @@ async def lifespan(app: FastAPI):
     scheduler = get_scheduler()
     scheduler.add_job(task, "cron", hour='0-5')
     scheduler.start()
+    await task()
     yield
     print("FastAPI завершил работу.")
 
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(file_router)
-
-uvicorn.run(app=app)

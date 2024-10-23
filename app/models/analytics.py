@@ -7,8 +7,9 @@ from app.database.session import Base
 
 class Record(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
-    datetime: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    date_time: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     enter_page: Mapped[str] = mapped_column(String, nullable=False)
+    order_page: Mapped[str] = mapped_column(String, nullable=True)
     request: Mapped[str] = mapped_column(String, nullable=False)
     status: Mapped[str] = mapped_column(String, nullable=False)
     order_id: Mapped[str] = mapped_column(String, nullable=False)
@@ -19,7 +20,7 @@ class Record(Base):
 
     @classmethod
     async def get_last(cls, database_session: AsyncSession):
-        _stmt = select(cls).order_by(desc('datetime')).limit(1)
+        _stmt = select(cls).order_by(desc('date_time')).limit(1)
         _result = await database_session.execute(_stmt)
         return _result.scalar()
 
@@ -36,11 +37,11 @@ class Record(Base):
 
         # Фильтрация по диапазону дат
         if date and end_date:
-            _stmt = _stmt.where(and_(cls.datetime >= date, cls.datetime <= end_date))
+            _stmt = _stmt.where(and_(cls.date_time >= date, cls.date_time <= end_date))
         elif date:
-            _stmt = _stmt.where(cls.datetime >= date)
+            _stmt = _stmt.where(cls.date_time >= date)
         elif end_date:
-            _stmt = _stmt.where(cls.datetime <= end_date)
+            _stmt = _stmt.where(cls.date_time <= end_date)
 
         # Установка лимита и смещения если они указаны
         if limit is not None:

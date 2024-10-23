@@ -1,15 +1,18 @@
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, Field, model_validator, Extra
+from pydantic import BaseModel, ConfigDict, Field, model_validator, Extra
 
 
 class FileRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     date: Optional[datetime] = Field(
         None,
         title="Data fetch date start filter",
         description="Data fetch date start filter",
         examples=["2022-10-11T21:00:00.000Z"],
+        
     )
     end_date: Optional[datetime] = Field(
         None,
@@ -29,9 +32,6 @@ class FileRequest(BaseModel):
         description="Data fetch offset",
         examples=[10000],
     )
-
-    class Config:
-        extra = Extra.forbid  # Отключение дополнительных полей
 
     @model_validator(mode='before')
     def validate_fields(cls, values):
@@ -54,7 +54,6 @@ class FileRequest(BaseModel):
             except ValueError:
                 raise ValueError('end_date must be in format "%Y-%m-%dT%H:%M:%S.%fZ"')
 
-            # Проверка, если end_date ранее date
             if date_str is not None and parsed_end_date < values["date"]:
                 raise ValueError('end_date must be greater than or equal to date')
 
