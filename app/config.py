@@ -15,7 +15,8 @@ class Settings(BaseSettings):
     SQLITE_DATABASE_PATH: str
 
     METRIKA_OAUTH_KEY: str
-    METRIKA_REQUESTS_FIELDS: str
+    METRIKA_EVENTS_FIELDS: str
+    METRIKA_VISITS_FIELDS: str
     METRIKA_API: str
     METRIKA_COUNTER: int
 

@@ -14,6 +14,7 @@ router = APIRouter(prefix='/files', tags=['Files'])
 async def generate_excel(payload: FileRequest = Query(...), database_session=Depends(get_session)) -> StreamingResponse:
     data = {
         "Страница входа": [],
+        "Страница заказа": [],
         "Запрос": [],
         "Стадия": [],
         "Имя": [],
@@ -21,6 +22,7 @@ async def generate_excel(payload: FileRequest = Query(...), database_session=Dep
     records = await Record.get_by(database_session, **payload.model_dump())
     for record in records:
         data["Страница входа"].append(record.enter_page)
+        data["Страница заказа"].append(record.order_page)
         data["Запрос"].append(record.request)
         data["Стадия"].append(record.status)
         data["Имя"].append(record.client_name)
